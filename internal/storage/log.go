@@ -180,12 +180,20 @@ func (l *Log) syncLoop() {
 		case <-l.stop:
 			return
 		case <-t.C:
+			// fsync outside the lock so appends and reads are not blocked for
+			// the duration of the flush (fsync on macOS uses F_FULLFSYNC and
+			// can take tens of milliseconds). A concurrent roll, truncation or
+			// close only makes this sync redundant or return an error.
 			l.mu.Lock()
+			var s *segment
 			if !l.closed && l.dirty {
-				_ = l.active().sync()
+				s = l.active()
 				l.dirty = false
 			}
 			l.mu.Unlock()
+			if s != nil {
+				_ = s.sync()
+			}
 		}
 	}
 }
