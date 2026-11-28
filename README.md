@@ -1,5 +1,7 @@
 # distributed-log
 
+[![CI](https://github.com/MouryaReddy5/distributed-log/actions/workflows/ci.yml/badge.svg)](https://github.com/MouryaReddy5/distributed-log/actions/workflows/ci.yml)
+
 A Kafka-style replicated commit log written in Go with only the standard
 library. Brokers are separate processes that talk over TCP using a small
 binary protocol. Each partition has one leader and R replicas. The leader
@@ -382,6 +384,7 @@ bin/dlog bench -out results -scenarios throughput -fsync never -duration 5s
 bin/dlog bench -out results -scenarios throughput -fsync batch -duration 5s
 bin/dlog bench -out results -scenarios latency -rate 1000 -latency-duration 10s
 bin/dlog bench -out results -scenarios failover -trials 5 -session-timeout 1s
+bin/dlog bench -out results -scenarios chaos -trials 150
 ```
 
 ### Producer throughput
@@ -464,6 +467,37 @@ afterwards and restarts the killed broker before the next trial.
 Median 1103 ms, min 1055 ms, max 1115 ms. Almost all of it is the session
 timeout, the time the controller waits before declaring the broker dead. At
 the end, the run checked all 505 acknowledged records: 0 were lost.
+
+### Crash test
+
+The failover benchmark above writes one record at a time. The `chaos`
+scenario (`cmd/dlog/chaos.go`) is harsher: four producers write 100-byte
+records with `acks=all` continuously (pausing 1 ms between writes) while the
+bench SIGKILLs a broker, waits for the controller to react and for a write to
+be acknowledged again, restarts the broker, and waits for it to rejoin the ISR.
+Two trials in three kill the leader; the third kills a follower. Every trial is
+recorded as a timeline (controller state on each change, acknowledged writes
+per 50 ms, and any truncation the restarted broker logs). At the end it reads
+the whole partition and checks that every acknowledged write is at the offset
+it was acknowledged at, then compares the three replicas' segment files.
+
+Result of 150 kills ([`results/bench-chaos-fsync-interval.json`](results/bench-chaos-fsync-interval.json)):
+
+| | |
+|---|---|
+| Kills | 150 (100 leaders, 50 followers), 362 s |
+| Acknowledged writes | 471,555 |
+| Acknowledged writes lost | **0** |
+| Writes that returned an error | 0 (the client retries until a new leader accepts them) |
+| Duplicate records | 70: a retry of a write whose first attempt had committed but whose reply was lost. There is no idempotent producer, so delivery is at-least-once. |
+| Kill to next acknowledged write, leader killed | median 1,052 ms, min 996 ms, max 1,154 ms |
+| Kill to next acknowledged write, follower killed | median 996 ms (writes wait until the controller drops it from the ISR) |
+| Restart to back in the ISR | median 257 ms |
+| Truncations on rejoin | 9 of 100 leader kills; 17 uncommitted records in total |
+| Replica segment files after the run | byte-identical on all three brokers (same SHA-256) |
+
+CI runs a 20-kill version of this test on every push and fails if any
+acknowledged write is lost or the replicas differ.
 
 ## Limitations
 

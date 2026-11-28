@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+      - name: go vet
+        run: go vet ./...
+      - name: Tests with the race detector
+        run: go test -race -timeout 20m ./...
+      - name: Crash test (20 broker kills under load)
+        run: |
+          go build -o bin/dlog ./cmd/dlog
+          bin/dlog bench -out ci-results -scenarios chaos -trials 20
+          python3 - <<'PY'
+          import json, sys
+          c = json.load(open("ci-results/bench-chaos-fsync-interval.json"))["chaos"]
+          print(f"{len(c['trials'])} kills, {c['acked_writes']} acknowledged writes, {c['lost_acked_writes']} lost, replicas identical: {c['replica_logs_byte_identical']}")
+          sys.exit(1 if c["lost_acked_writes"] or not c["replica_logs_byte_identical"] else 0)
+          PY

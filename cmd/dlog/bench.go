@@ -489,20 +489,22 @@ type benchReport struct {
 	Throughput  []throughputResult `json:"throughput,omitempty"`
 	EndToEnd    []e2eResult        `json:"end_to_end,omitempty"`
 	Failover    *failoverResult    `json:"failover,omitempty"`
+	Chaos       *chaosResult       `json:"chaos,omitempty"`
 	FsyncPolicy string             `json:"fsync_policy"`
 }
 
 func runBench(args []string) error {
 	fs := flag.NewFlagSet("bench", flag.ExitOnError)
 	out := fs.String("out", "results", "directory for JSON results")
-	scen := fs.String("scenarios", "throughput,latency,failover", "comma-separated: throughput, latency, failover")
+	scen := fs.String("scenarios", "throughput,latency,failover", "comma-separated: throughput, latency, failover, chaos")
 	dur := fs.Duration("duration", 8*time.Second, "duration of each throughput run")
 	producers := fs.Int("producers", 8, "concurrent producer goroutines (one request in flight each)")
 	partitions := fs.Int("partitions", 3, "partitions for the throughput topics")
 	fsync := fs.String("fsync", "interval", "broker fsync policy: batch, interval (100ms) or never")
 	latDur := fs.Duration("latency-duration", 10*time.Second, "duration of the end-to-end latency run")
 	rate := fs.Int("rate", 1000, "messages per second for the latency run")
-	trials := fs.Int("trials", 5, "failover trials")
+	trials := fs.Int("trials", 5, "failover and chaos trials")
+	chaosProducers := fs.Int("chaos-producers", 4, "concurrent acks=all producers during the chaos scenario")
 	session := fs.Duration("session-timeout", time.Second, "controller broker-session timeout")
 	fs.Parse(args)
 	if err := os.MkdirAll(*out, 0o755); err != nil {
@@ -560,6 +562,16 @@ func runBench(args []string) error {
 		fmt.Printf("failover: median %.0f ms, min %.0f ms, max %.0f ms over %d trials; %d acked records, %d lost\n",
 			r.MedianMs, r.MinMs, r.MaxMs, len(r.Trials), r.AckedRecords, r.LostAckedRecords)
 		rep.Failover = &r
+	}
+	if want["chaos"] {
+		r, err := benchChaos(pc, *trials, *chaosProducers)
+		if err != nil {
+			return fmt.Errorf("chaos: %w", err)
+		}
+		fmt.Printf("chaos: %d kills (%d leader, %d follower) in %.0f s; %d acknowledged writes, %d lost, %d duplicates; %d truncations (%d records); replicas identical: %v\n",
+			len(r.Trials), r.LeaderKills, r.FollowerKills, r.DurationSec, r.AckedWrites, r.LostAckedWrites, r.DuplicateRecords,
+			r.TruncationsSeen, r.TruncatedRecords, r.ReplicasIdentical)
+		rep.Chaos = &r
 	}
 	name := "bench-" + strings.ReplaceAll(*scen, ",", "-") + "-fsync-" + *fsync + ".json"
 	b, _ := json.MarshalIndent(rep, "", "  ")
