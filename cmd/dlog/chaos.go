@@ -55,23 +55,23 @@ type chaosTrial struct {
 }
 
 type chaosResult struct {
-	SessionTimeoutMs   int64        `json:"controller_session_timeout_ms"`
-	Producers          int          `json:"concurrent_producers"`
-	Trials             []chaosTrial `json:"trials"`
-	LeaderKills        int          `json:"leader_kills"`
-	FollowerKills      int          `json:"follower_kills"`
-	AckedWrites        int          `json:"acked_writes"`
-	LostAckedWrites    int          `json:"lost_acked_writes"`
-	DuplicateRecords   int          `json:"duplicate_records"` // retries of writes whose first attempt did commit
-	RecordsInLog       int          `json:"records_in_log"`
-	TruncationsSeen    int          `json:"truncations"`
-	TruncatedRecords   int64        `json:"truncated_records"`
-	ReplicasIdentical  bool         `json:"replica_logs_byte_identical"`
-	ReplicaLogSHA256   []string     `json:"replica_log_sha256"`
-	MedianFirstAckMs   float64      `json:"median_first_ack_after_leader_kill_ms"`
-	MaxFirstAckMs      float64      `json:"max_first_ack_after_leader_kill_ms"`
-	MedianRejoinMs     float64      `json:"median_rejoin_after_restart_ms"`
-	DurationSec        float64      `json:"duration_sec"`
+	SessionTimeoutMs  int64        `json:"controller_session_timeout_ms"`
+	Producers         int          `json:"concurrent_producers"`
+	Trials            []chaosTrial `json:"trials"`
+	LeaderKills       int          `json:"leader_kills"`
+	FollowerKills     int          `json:"follower_kills"`
+	AckedWrites       int          `json:"acked_writes"`
+	LostAckedWrites   int          `json:"lost_acked_writes"`
+	DuplicateRecords  int          `json:"duplicate_records"` // retries of writes whose first attempt did commit
+	RecordsInLog      int          `json:"records_in_log"`
+	TruncationsSeen   int          `json:"truncations"`
+	TruncatedRecords  int64        `json:"truncated_records"`
+	ReplicasIdentical bool         `json:"replica_logs_byte_identical"`
+	ReplicaLogSHA256  []string     `json:"replica_log_sha256"`
+	MedianFirstAckMs  float64      `json:"median_first_ack_after_leader_kill_ms"`
+	MaxFirstAckMs     float64      `json:"max_first_ack_after_leader_kill_ms"`
+	MedianRejoinMs    float64      `json:"median_rejoin_after_restart_ms"`
+	DurationSec       float64      `json:"duration_sec"`
 }
 
 var truncRe = regexp.MustCompile(`truncated divergent tail (\d+) -> (\d+)`)
