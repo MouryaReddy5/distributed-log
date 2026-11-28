@@ -1,0 +1,92 @@
+{
+  "note": "All processes on one machine over 127.0.0.1; this is not a real network.",
+  "command": "dlog bench -out results -scenarios throughput -fsync interval -duration 8s",
+  "date": "2026-11-28T19:51:50Z",
+  "go_version": "go1.23.12",
+  "goos": "darwin",
+  "goarch": "arm64",
+  "num_cpu": 10,
+  "throughput": [
+    {
+      "message_bytes": 100,
+      "acks": "1",
+      "fsync": "interval",
+      "partitions": 3,
+      "replication": 3,
+      "concurrent_producers": 8,
+      "records_per_batch": 655,
+      "duration_sec": 8.035866667,
+      "records_acked": 24877555,
+      "messages_per_sec": 3095814.8051612014,
+      "payload_mb_per_sec": 309.5814805161201,
+      "produce_request_latency": {
+        "samples": 37981,
+        "p50_ms": 0.343,
+        "p95_ms": 2.878,
+        "p99_ms": 48.02,
+        "max_ms": 101.695
+      }
+    },
+    {
+      "message_bytes": 100,
+      "acks": "all",
+      "fsync": "interval",
+      "partitions": 3,
+      "replication": 3,
+      "concurrent_producers": 8,
+      "records_per_batch": 655,
+      "duration_sec": 8.023642667,
+      "records_acked": 10243545,
+      "messages_per_sec": 1276670.1391289663,
+      "payload_mb_per_sec": 127.66701391289662,
+      "produce_request_latency": {
+        "samples": 15639,
+        "p50_ms": 0.763,
+        "p95_ms": 28.665,
+        "p99_ms": 63.447,
+        "max_ms": 128.622
+      }
+    },
+    {
+      "message_bytes": 1024,
+      "acks": "1",
+      "fsync": "interval",
+      "partitions": 3,
+      "replication": 3,
+      "concurrent_producers": 8,
+      "records_per_batch": 64,
+      "duration_sec": 8.030661875,
+      "records_acked": 1938688,
+      "messages_per_sec": 241410.73677068492,
+      "payload_mb_per_sec": 247.20459445318136,
+      "produce_request_latency": {
+        "samples": 30292,
+        "p50_ms": 0.356,
+        "p95_ms": 5.098,
+        "p99_ms": 56.302,
+        "max_ms": 97.416
+      }
+    },
+    {
+      "message_bytes": 1024,
+      "acks": "all",
+      "fsync": "interval",
+      "partitions": 3,
+      "replication": 3,
+      "concurrent_producers": 8,
+      "records_per_batch": 64,
+      "duration_sec": 8.02119775,
+      "records_acked": 1864448,
+      "messages_per_sec": 232440.09911113334,
+      "payload_mb_per_sec": 238.01866148980054,
+      "produce_request_latency": {
+        "samples": 29132,
+        "p50_ms": 0.603,
+        "p95_ms": 3.054,
+        "p99_ms": 63.256,
+        "max_ms": 157.372
+      }
+    }
+  ],
+  "fsync_policy": "interval"
+}

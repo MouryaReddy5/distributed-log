@@ -368,7 +368,22 @@ func TestConsumersOnlySeeCommittedRecords(t *testing.T) {
 			t.Fatalf("consumer saw %q at offset %d, but it is not in the final log", v, off)
 		}
 	}
-	t.Logf("consumer saw %d records, final log %d records, acks=1 acked %d", len(seen), len(final), pr.count())
+	// acks=1 records can be lost in a failover; count them for the log (this
+	// is expected and not an error).
+	inFinal := map[string]bool{}
+	for _, r := range final {
+		inFinal[string(r.Value)] = true
+	}
+	lostAcks1 := 0
+	pr.mu.Lock()
+	for v := range pr.acked {
+		if !inFinal[v] {
+			lostAcks1++
+		}
+	}
+	pr.mu.Unlock()
+	t.Logf("consumer saw %d records; final log %d records; %d of %d acks=1 records lost in the failover (allowed)",
+		len(seen), len(final), lostAcks1, pr.count())
 	replicasConverge(t, c, "clicks", 0, []int32{1, 2, 3})
 }
 
@@ -460,6 +475,11 @@ func TestGroupRebalance(t *testing.T) {
 			defer cl.Close()
 			createTopic(t, cl, "jobs", 7, 2)
 			ctx := ctxT(t, 30*time.Second)
+			for p := int32(0); p < 7; p++ {
+				if _, err := cl.Produce(ctx, "jobs", p, client.AcksAll, []record.Record{{Value: []byte("j")}}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			opts := client.GroupOptions{Strategy: strategy, SessionTimeout: 600 * time.Millisecond}
 			var cs []*client.GroupConsumer
 			for i := 0; i < 3; i++ {
@@ -481,15 +501,20 @@ func TestGroupRebalance(t *testing.T) {
 			cs = cs[1:]
 			gen, a = stableAssignment(t, cs, gen)
 			checkExactlyOnce(t, a, "jobs", 7)
-			// A member crashes: it is removed after its session timeout.
+			// A member crashes: it is removed after its session timeout. Make
+			// sure it holds positions first, so that its later commit attempt
+			// has something to commit.
+			if msgs, err := cs[0].Poll(ctx, 2*time.Second); err != nil || len(msgs) == 0 {
+				t.Fatalf("poll before crash: %d msgs, %v", len(msgs), err)
+			}
 			cs[0].Abandon()
 			crashed := cs[0]
 			cs = cs[1:]
 			gen, a = stableAssignment(t, cs, gen)
 			checkExactlyOnce(t, a, "jobs", 7)
-			// The crashed member's commits are fenced.
-			if err := crashed.Commit(ctx); err != nil && !errors.Is(err, client.ErrRebalanced) {
-				t.Fatalf("unexpected commit error %v", err)
+			// The crashed member's commit (old generation) is rejected.
+			if err := crashed.Commit(ctx); !errors.Is(err, client.ErrRebalanced) {
+				t.Fatalf("commit from a fenced member: got %v, want ErrRebalanced", err)
 			}
 			// A new member joins.
 			g, err := cl.JoinGroup(ctx, "workers", []string{"jobs"}, opts)
@@ -536,7 +561,11 @@ func TestGroupConsumesEverything(t *testing.T) {
 			mu.Lock()
 			for _, m := range msgs {
 				tp := protocol.TopicPartition{Topic: m.Topic, Partition: m.Partition}
-				if prev, ok := last[tp]; ok && m.Offset != prev+1 && m.Offset > prev {
+				// Within one member, a partition never skips forward. (It may
+				// go back after a rebalance: redelivery from the last commit.
+				// In this test members only gain partitions, so no other member
+				// can have consumed in between.)
+				if prev, ok := last[tp]; ok && m.Offset > prev+1 {
 					t.Errorf("%v: skipped from offset %d to %d", tp, prev, m.Offset)
 				}
 				last[tp] = m.Offset

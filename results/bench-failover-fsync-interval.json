@@ -1,0 +1,46 @@
+{
+  "note": "All processes on one machine over 127.0.0.1; this is not a real network.",
+  "command": "dlog bench -out results -scenarios failover -trials 5 -session-timeout 1s",
+  "date": "2026-11-28T19:53:00Z",
+  "go_version": "go1.23.12",
+  "goos": "darwin",
+  "goarch": "arm64",
+  "num_cpu": 10,
+  "failover": {
+    "controller_session_timeout_ms": 1000,
+    "broker_heartbeat_ms": 100,
+    "trials": [
+      {
+        "killed_broker": 1,
+        "new_leader": 2,
+        "ms_to_next_acks_all_write": 1102.854
+      },
+      {
+        "killed_broker": 2,
+        "new_leader": 1,
+        "ms_to_next_acks_all_write": 1105.65
+      },
+      {
+        "killed_broker": 1,
+        "new_leader": 2,
+        "ms_to_next_acks_all_write": 1086.961
+      },
+      {
+        "killed_broker": 2,
+        "new_leader": 1,
+        "ms_to_next_acks_all_write": 1054.967
+      },
+      {
+        "killed_broker": 1,
+        "new_leader": 2,
+        "ms_to_next_acks_all_write": 1114.857
+      }
+    ],
+    "median_ms": 1102.854,
+    "min_ms": 1054.967,
+    "max_ms": 1114.857,
+    "acked_records": 505,
+    "lost_acked_records": 0
+  },
+  "fsync_policy": "interval"
+}
