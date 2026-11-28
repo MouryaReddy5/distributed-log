@@ -1,0 +1,10 @@
+# binaries
+/dlog
+/bin/
+*.test
+*.out
+# data directories
+/data/
+*.dlogdata/
+/tmp/
+.DS_Store
