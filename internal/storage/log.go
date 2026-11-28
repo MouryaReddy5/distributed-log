@@ -338,6 +338,17 @@ func (l *Log) TruncateTo(offset int64) (int64, error) {
 	return newEnd, nil
 }
 
+// Reset deletes all data and restarts the log, empty, at offset. A follower
+// uses it when the leader has already deleted the offsets it would need.
+func (l *Log) Reset(offset int64) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.closed {
+		return ErrClosed
+	}
+	return l.resetLocked(offset)
+}
+
 // resetLocked deletes everything and starts an empty log at offset.
 func (l *Log) resetLocked(offset int64) error {
 	for _, s := range l.segs {
